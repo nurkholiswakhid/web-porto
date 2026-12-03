@@ -31,8 +31,8 @@ export const experiences: Experience[] = [
     company: "Brighton Real Estate",
     role: "SEO Intern — IT Development Department",
     location: "Surabaya, Jawa Timur",
-    start: "2024-06",
-    end: "2024-09",
+    start: "2026-06",
+    end: "2026-09",
     logo: "images/logo/brighton_logo.webp",
     summary: [
       "Menerapkan SEO on-page melalui riset kata kunci, optimasi metadata, struktur heading, dan tautan internal.",
