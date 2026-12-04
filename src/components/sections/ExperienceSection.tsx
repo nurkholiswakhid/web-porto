@@ -55,9 +55,14 @@ export default function ExperienceSection() {
   const sectionRef = useRef<HTMLElement>(null);
   useReveal(sectionRef);
 
-  const chronologicalExperiences = [...experiences].sort((a, b) =>
-    b.start.localeCompare(a.start)
-  );
+  const recentExperiences = [...experiences].sort((a, b) => {
+    if (!a.end && b.end) return -1;
+    if (a.end && !b.end) return 1;
+    return (
+      (b.end ?? b.start).localeCompare(a.end ?? a.start) ||
+      b.start.localeCompare(a.start)
+    );
+  });
 
   return (
     <section
@@ -89,7 +94,7 @@ export default function ExperienceSection() {
           />
 
           <div>
-            {chronologicalExperiences.map((exp) => {
+            {recentExperiences.map((exp) => {
               const isCurrent = !exp.end;
 
               return (
