@@ -6,6 +6,8 @@ import {
   BrainCircuit,
   CalendarDays,
   ChartNoAxesCombined,
+  ChevronDown,
+  ChevronUp,
   Cloud,
   CodeXml,
   ExternalLink,
@@ -51,6 +53,7 @@ export default function CertificationsSection() {
   const [query, setQuery] = useState("");
   const [activeTrack, setActiveTrack] = useState<TrackFilter>("all");
   const [activeProvider, setActiveProvider] = useState("all");
+  const [isExpanded, setIsExpanded] = useState(false);
   useReveal(sectionRef);
 
   const tracks = useMemo(
@@ -79,40 +82,46 @@ export default function CertificationsSection() {
     [],
   );
 
+  const sortedCertifications = useMemo(
+    () =>
+      [...certifications].sort((a, b) => {
+        const dateOrder = b.issued.localeCompare(a.issued);
+        return dateOrder || a.name.localeCompare(b.name);
+      }),
+    [],
+  );
   const filteredCertifications = useMemo(() => {
     const searchTerm = query.trim().toLocaleLowerCase();
 
-    return certifications
-      .filter((certification) => {
-        const matchesTrack =
-          activeTrack === "all" || certification.track === activeTrack;
-        const matchesProvider =
-          activeProvider === "all" ||
-          certification.credentialLabel === activeProvider;
-        const searchableText = [
-          certification.name,
-          certification.issuer,
-          certification.topic,
-          certification.track,
-          certification.focus,
-          certification.credentialLabel,
-        ]
-          .join(" ")
-          .toLocaleLowerCase();
+    return sortedCertifications.filter((certification) => {
+      const matchesTrack =
+        activeTrack === "all" || certification.track === activeTrack;
+      const matchesProvider =
+        activeProvider === "all" ||
+        certification.credentialLabel === activeProvider;
+      const searchableText = [
+        certification.name,
+        certification.issuer,
+        certification.topic,
+        certification.track,
+        certification.focus,
+        certification.credentialLabel,
+      ]
+        .join(" ")
+        .toLocaleLowerCase();
 
-        return (
-          matchesTrack &&
-          matchesProvider &&
-          (!searchTerm || searchableText.includes(searchTerm))
-        );
-      })
-      .sort((a, b) => {
-        const dateOrder = b.issued.localeCompare(a.issued);
-        return dateOrder || a.name.localeCompare(b.name);
-      });
-  }, [activeProvider, activeTrack, query]);
+      return (
+        matchesTrack &&
+        matchesProvider &&
+        (!searchTerm || searchableText.includes(searchTerm))
+      );
+    });
+  }, [activeProvider, activeTrack, query, sortedCertifications]);
 
-  const certificationsByYear = filteredCertifications.reduce<
+  const visibleCertifications = isExpanded
+    ? filteredCertifications
+    : sortedCertifications.slice(0, 3);
+  const certificationsByYear = visibleCertifications.reduce<
     Record<string, Certification[]>
   >((groups, certification) => {
     const year = certification.issued.slice(0, 4);
@@ -168,29 +177,54 @@ export default function CertificationsSection() {
           </div>
         </div>
 
-        <div className="reveal mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-border py-3 text-xs text-text-secondary">
-          <span>
-            <strong className="font-semibold text-accent">
-              {directCredentialCount}
-            </strong>{" "}
-            direct credential pages
-          </span>
-          <span aria-hidden="true" className="text-border">
-            |
-          </span>
-          <span>
-            <strong className="font-semibold text-foreground">
-              {certifications.length - directCredentialCount}
-            </strong>{" "}
-            provider portals
-          </span>
-          <span className="text-text-dim">
-            Direct pages point to an individual credential; portals lead to the
-            provider&apos;s main site.
-          </span>
+        <div className="reveal mb-6 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
+          <p className="text-sm text-text-secondary">
+            {isExpanded ? (
+              <>
+                <strong className="font-semibold text-accent">
+                  {directCredentialCount}
+                </strong>{" "}
+                direct credentials
+                <span aria-hidden="true" className="mx-2 text-border">
+                  |
+                </span>
+                <strong className="font-semibold text-foreground">
+                  {certifications.length - directCredentialCount}
+                </strong>{" "}
+                provider portals
+              </>
+            ) : (
+              <>
+                Showing the latest{" "}
+                <strong className="font-semibold text-accent">
+                  {visibleCertifications.length}
+                </strong>{" "}
+                of {certifications.length} certificates
+              </>
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={() => setIsExpanded((expanded) => !expanded)}
+            aria-expanded={isExpanded}
+            aria-controls="certification-directory"
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-accent transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+          >
+            {isExpanded
+              ? "Show recent only"
+              : `View all ${certifications.length} certificates`}
+            {isExpanded ? (
+              <ChevronUp aria-hidden="true" className="h-4 w-4" />
+            ) : (
+              <ChevronDown aria-hidden="true" className="h-4 w-4" />
+            )}
+          </button>
         </div>
 
-        <div className="reveal mb-6">
+        <div id="certification-directory">
+        {isExpanded && (
+          <>
+            <div className="reveal mb-6">
           <div className="mb-3 flex items-baseline justify-between gap-4">
             <h3 className="font-display text-sm font-bold text-foreground">
               Certification mix
@@ -334,19 +368,23 @@ export default function CertificationsSection() {
             </select>
           </label>
         </div>
+          </>
+        )}
 
-        <p
-          className="reveal mb-4 text-xs text-text-secondary"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          Showing {filteredCertifications.length} of {certifications.length}{" "}
-          {certifications.length === 1 ? "certificate" : "certificates"}
-          {activeTrack !== "all" && ` in ${activeTrack}`}
-          {activeProvider !== "all" && ` from ${activeProvider}`}
-        </p>
+        {isExpanded && (
+          <p
+            className="reveal mb-4 text-xs text-text-secondary"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            Showing {filteredCertifications.length} of {certifications.length}{" "}
+            {certifications.length === 1 ? "certificate" : "certificates"}
+            {activeTrack !== "all" && ` in ${activeTrack}`}
+            {activeProvider !== "all" && ` from ${activeProvider}`}
+          </p>
+        )}
 
-        {filteredCertifications.length > 0 ? (
+        {visibleCertifications.length > 0 ? (
           <div className="reveal space-y-8">
             {years.map((year) => (
               <section key={year} aria-label={`${year} certificates`}>
@@ -435,14 +473,15 @@ export default function CertificationsSection() {
               onClick={() => {
                 setQuery("");
                 setActiveTrack("all");
-                  setActiveProvider("all");
-                }}
+                setActiveProvider("all");
+              }}
               className="mt-4 inline-flex min-h-11 items-center rounded-full border border-accent/40 px-4 text-sm font-medium text-accent transition-colors hover:bg-accent/10"
             >
               Clear filters
             </button>
           </div>
         )}
+        </div>
 
       </div>
     </section>
